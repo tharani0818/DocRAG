@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DocRAG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#172431;--muted:#5B6B78;--paper:#EDF0F2;--card:#fff;--line:#CBD3DA;--kw:#D99A1E;--sem:#0F6E7A;--hl:#FBE7A8;--danger:#B3382C;
+--head:"Bricolage Grotesque",system-ui,sans-serif;--body:Figtree,system-ui,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 var(--body);color:var(--ink);background:var(--paper);min-height:100vh;display:grid;grid-template-columns:300px 1fr}
+h1,h2,h3{font-family:var(--head);margin:0;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--sem);outline-offset:2px}
+aside{background:var(--ink);color:#E7EDF1;padding:24px 20px;display:flex;flex-direction:column;gap:20px;position:sticky;top:0;height:100vh;overflow:auto}
+aside h1{font-size:26px}
+aside p{margin:4px 0 0;color:#9FB0BC;font-size:13px}
+.drop{border:1.5px dashed #51677A;border-radius:10px;padding:22px 14px;text-align:center;cursor:pointer;color:#C5D2DB;transition:.15s}
+.drop.over,.drop:hover{border-color:var(--kw);background:#1F3140}
+.drop small{display:block;color:#8CA0AE;margin-top:4px}
+.docs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.docs li{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:8px;background:#1F3140;cursor:pointer;border:1px solid transparent}
+.docs li.sel{border-color:var(--kw)}
+.docs .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.docs .m{font-size:12px;color:#8CA0AE}
+.docs button{background:none;border:0;color:#8CA0AE;cursor:pointer;font-size:18px;line-height:1}
+.docs button:hover{color:#fff}
+.empty{color:#8CA0AE;font-size:13px}
+main{padding:28px 36px 60px;max-width:980px;width:100%}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:22px}
+nav button{background:none;border:0;padding:10px 16px;cursor:pointer;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--sem)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.q{flex:1;min-width:220px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.btn{padding:12px 20px;border:0;border-radius:10px;background:var(--sem);color:#fff;font-weight:600;cursor:pointer}
+.btn:disabled{opacity:.5;cursor:wait}
+.btn.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.mix{margin:16px 0 22px;display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;font-size:13px;color:var(--muted)}
+.mix b{color:var(--kw)} .mix i{color:var(--sem);font-style:normal;font-weight:700}
+input[type=range]{width:100%;accent-color:var(--sem)}
+.hit{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:12px}
+.hit header{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--muted);margin-bottom:8px}
+.hit header strong{color:var(--ink)}
+.hit p{margin:0;white-space:pre-wrap}
+mark{background:var(--hl);border-radius:3px;padding:0 1px}
+.split{display:flex;height:6px;border-radius:3px;overflow:hidden;background:#E1E6EA;margin-top:12px}
+.split span:first-child{background:var(--kw)} .split span:last-child{background:var(--sem)}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:6px}
+.status{color:var(--muted);padding:30px 0;text-align:center}
+.err{color:var(--danger)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:12px}
+.panel h3{font-size:16px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:2px 11px;font-size:13px}
+.panel ul{margin:0;padding-left:18px}
+.kv{display:grid;grid-template-columns:160px 1fr;gap:6px 14px;margin:0}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+pre{background:var(--ink);color:#DCE6ED;padding:16px;border-radius:12px;overflow:auto;font-size:13px;max-height:360px}
+.answer{white-space:pre-wrap}
+.method{font-size:12px;color:var(--muted);margin:0 0 10px}
+@media(max-width:820px){body{grid-template-columns:1fr}aside{position:static;height:auto}main{padding:20px 16px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.opt{display:flex;gap:8px;align-items:center;font-size:13px;color:#C5D2DB}
+select.q{flex:0 0 190px;min-width:0}
+.cite{display:inline-block;background:var(--sem);color:#fff;border-radius:6px;font-size:11px;font-weight:600;padding:0 6px;margin:0 2px;cursor:help}
+.cite.bad{background:var(--danger)}
+.qbub{font-weight:600;margin:18px 0 8px}
+details.src{margin-bottom:8px} details.src summary{cursor:pointer;color:var(--muted);font-size:13px;margin-bottom:8px}
+.hit header em{font-style:normal;color:var(--sem)}
+details.faith{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:13px}
+details.faith summary{cursor:pointer;color:var(--muted)}
+details.faith ul{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+details.faith li{border-left:3px solid var(--line);padding:2px 0 2px 10px}
+details.faith li b{display:inline-block;width:16px}
+details.faith small{color:var(--muted)}
+details.faith blockquote{margin:4px 0 0;padding:4px 8px;background:var(--hl);border-radius:6px;color:var(--ink)}
+.v-supported{border-color:var(--sem)!important}.v-partial{border-color:var(--kw)!important}
+.v-unsupported,.v-invalid_citation{border-color:var(--danger)!important}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+.tbl th,.tbl td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{color:var(--muted);font-weight:600} .tbl tr.me td{background:var(--hl);font-weight:600}
+.nov h3{display:flex;gap:8px;align-items:baseline} .nov h3 small{color:var(--muted);font-weight:400;font-size:13px}
+.final{border-left:4px solid var(--sem)} .final p{margin:6px 0}
+.note{font-size:12px;color:var(--muted);margin:4px 0 0}
+.f-high{color:var(--sem)}.f-medium{color:var(--kw)}.f-low{color:var(--danger)}
+</style>
+</head>
+<body>
+<aside>
+  <div><h1>DocRAG</h1><p>Ask questions about your own documents. <span style="opacity:.6">build 7</span></p></div>
+  <label class="drop" id="drop" tabindex="0">
+    Drop files here or click to upload
+    <small>PDF, DOCX, TXT, MD, CSV</small>
+    <input id="file" type="file" multiple accept=".pdf,.docx,.txt,.md,.csv" hidden>
+  </label>
+  <div id="upstatus" class="empty" role="status"></div>
+  <ul class="docs" id="docs"></ul>
+  <button class="btn" id="novelq" title="Runs adaptive alpha, the faithfulness check and the retrieval comparison for the question typed in the box, on your documents">Run 3 novelties on my question</button>
+  <label class="opt" title="Reads the question and picks how much weight keyword vs semantic search gets"><input type="checkbox" id="auto" checked> Auto-tune keyword/semantic balance (&alpha;)</label>
+</aside>
+
+<main>
+  <p class="method" id="scope"></p>
+  <div class="row">
+    <input class="q" id="aq" placeholder="Ask anything about your documents, e.g. “minimum attendance to write exams”" autofocus>
+    <button class="btn" id="ago">Search</button>
+    <button class="btn alt" id="aclear" title="Clear results and conversation">Clear</button>
+  </div>
+  <div id="ares" style="margin-top:8px"></div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let selected = null, lastExtraction = null;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+  return r.json();
+}
+const post = (p, body) => api(p, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+
+// ---- documents ----
+async function loadDocs() {
+  const docs = await api("/api/documents");
+  if (selected && !docs.some(d => d.name === selected)) selected = null;
+  $("#docs").innerHTML = docs.length ? docs.map(d => `
+    <li class="${d.name === selected ? "sel" : ""}" data-name="${esc(d.name)}" title="Click to limit searches to this file">
+      <span class="n">${esc(d.name)}<br><span class="m">${d.pages} pg · ${d.chunks} chunks</span></span>
+      <button data-del="${esc(d.name)}" aria-label="Remove ${esc(d.name)}">×</button>
+    </li>`).join("") : `<li class="empty" style="background:none;cursor:default">No documents yet.</li>`;
+  $("#scope").textContent = selected ? `Searching in ${selected}` : "Searching all uploaded documents (click one in the sidebar to limit the search).";
+}
+$("#docs").onclick = async e => {
+  const del = e.target.closest("[data-del]");
+  if (del) { await api("/api/documents/" + encodeURIComponent(del.dataset.del), {method: "DELETE"}); return loadDocs(); }
+  const li = e.target.closest("li[data-name]");
+  if (li) { selected = selected === li.dataset.name ? null : li.dataset.name; loadDocs(); }
+};
+
+async function upload(files) {
+  for (const f of files) {
+    $("#upstatus").textContent = `Indexing ${f.name}…`;
+    const fd = new FormData(); fd.append("file", f);
+    try { await api("/api/upload", {method: "POST", body: fd}); selected = f.name; $("#upstatus").textContent = `Indexed ${f.name}`; }
+    catch (e) { $("#upstatus").innerHTML = `<span class="err">${esc(f.name)}: ${esc(e.message)}</span>`; }
+  }
+  loadDocs();
+}
+const drop = $("#drop");
+drop.onclick = () => $("#file").click();
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("#file").click(); } });
+$("#file").onchange = e => upload(e.target.files);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files); };
+
+// ---- helpers ----
+function highlight(text, q) {
+  const STOP = new Set("the and for with from that this what are was were has have had its their they them then than into your our any all each may shall also can does did who whom which when where will would".split(" "));
+  const terms = [...new Set((q.toLowerCase().match(/\w{3,}/g) || []).filter(w => !STOP.has(w)))];
+  let out = esc(text);
+  if (terms.length) out = out.replace(new RegExp(`\\b(${terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi"), "<mark>$1</mark>");
+  return out;
+}
+function hitCard(h, q) {
+  const kw = Math.round(h.keyword_share * 100);
+  return `<article class="hit">
+    <header><strong>${esc(h.doc)} · page ${h.page}${h.heading ? ` · ${esc(h.heading)}` : ""}</strong><span>relevance ${Math.round(h.score * 100)}%</span></header>
+    <p>${highlight(h.text, q)}</p>
+    <div class="split" title="Keyword ${kw}% / Semantic ${100 - kw}%"><span style="width:${kw}%"></span><span style="width:${100 - kw}%"></span></div>
+    <div class="legend"><span>Keyword ${kw}% (BM25 ${h.bm25})</span><span>Semantic ${100 - kw}% (cosine ${h.cosine})</span></div>
+  </article>`;
+}
+async function run(btn, box, fn) {
+  btn.disabled = true; box.innerHTML = `<div class="status">Working…</div>`;
+  try { box.innerHTML = await fn(); } catch (e) { box.innerHTML = `<div class="status err">${esc(e.message)}</div>`; }
+  btn.disabled = false;
+}
+
+// ---- single search box: retrieve -> stream a cited answer ----
+let history = [];
+function renderAns(text, sources) {
+  const order = sources.map(s => s.id);
+  return esc(text).replace(/\[([0-9a-f]{10})\]/g, (m, id) => {
+    const i = order.indexOf(id);
+    return i < 0 ? `<span class="cite bad" title="Not among the retrieved sources: unverified">?</span>`
+      : `<span class="cite" title="${esc(sources[i].doc)} · p.${sources[i].page}">${i + 1}</span>`;
+  });
+}
+const VERDICT = {supported: ["\u2713", "Supported"], partial: ["~", "Partly supported"], unsupported: ["\u2717", "Not supported"],
+  uncited: ["\u2022", "No citation"], invalid_citation: ["?", "Invalid citation"], uncheckable: ["\u2013", "Too short to check"]};
+function faithHtml(f) {
+  if (!f || f.score === null) return "";
+  const rows = f.claims.map(c => {
+    const [icon, label] = VERDICT[c.verdict] || ["", c.verdict];
+    return `<li class="v-${c.verdict}"><b>${icon}</b>${esc(c.text)} <small>${label}${c.reason ? " \u00b7 " + esc(c.reason) : ""}</small>` +
+      (c.evidence ? `<blockquote>${esc(c.evidence.sentence)} <small>(page ${c.evidence.page})</small></blockquote>` : "") + `</li>`;
+  }).join("");
+  return `<details class="faith"><summary>Faithfulness check: <b class="f-${f.label}">${Math.round(f.score * 100)}% ${f.label}</b> \u2014 does the cited text really support each claim?</summary><ul>${rows}</ul></details>`;
+}
+const fx = (x, d = 3) => (x === null || x === undefined ? "-" : Number(x).toFixed(d));
+function tbl(head, rows, meRow) {
+  return `<table class="tbl"><thead><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((r, i) => `<tr class="${i === meRow ? "me" : ""}">${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
+}
+
+function queryNovelHtml(r) {
+  const m = r.meta, a = r.adaptive_alpha, f = r.faithfulness, e = r.evaluation;
+  const cfgRows = r.retrieval.map(x => [x.config, x.alpha, x.top1_page ?? "-", x.top1_heading || "-", fx(x.top1_query_coverage, 2),
+    Math.round(x.overlap_with_adaptive * 100) + "%", x.top1_same_as_adaptive ? "yes" : "no"]);
+  const claims = f.claims.map(c => `<li class="v-${esc(c.verdict)}"><b>${(VERDICT[c.verdict] || [""])[0]}</b>${esc(c.text)} <small>${(VERDICT[c.verdict] || ["", c.verdict])[1]}${c.page ? " \u00b7 page " + c.page : ""}${c.reason ? " \u00b7 " + esc(c.reason) : ""}</small>` +
+    (c.evidence ? `<blockquote>${esc(c.evidence)}</blockquote>` : "") + `</li>`).join("");
+  const src = r.sources.map(s => `<li><small>page ${s.page}${s.heading ? " \u00b7 " + esc(s.heading) : ""} \u00b7 score ${fx(s.score, 2)}</small><br>${esc(s.snippet)}</li>`).join("");
+  return `<div class="nov"><div class="qbub">${esc(m.query)}</div>
+  <div class="panel final"><h3>Final output for this question</h3>
+    <p><b>1) Adaptive \u03b1:</b> ${esc(r.final.adaptive_alpha)}</p>
+    <p><b>2) Faithfulness:</b> ${esc(r.final.faithfulness)}</p>
+    <p><b>3) Evaluation:</b> ${esc(r.final.evaluation)}</p>
+    <p class="note">${m.chunks} chunks searched${m.doc ? " in " + esc(m.doc) : ""} \u00b7 embedder ${esc(m.embedder)} \u00b7 LLM ${m.llm ? "on" : "off (extractive answers)"}</p></div>
+  <div class="panel"><h3>Answer <small>${esc(f.method)}</small></h3><div class="answer" style="white-space:pre-wrap">${renderAns(f.answer, r.sources)}</div>
+    ${f.error ? `<p class="note">${esc(f.error)}</p>` : ""}</div>
+  <div class="panel"><h3>1 \u00b7 Adaptive \u03b1 <small>chosen from this question</small></h3>
+    <p>\u03b1 = <b>${a.alpha}</b> \u2014 ${esc(a.reason)}</p>
+    ${tbl(["Config", "\u03b1", "Top-1 page", "Top-1 section", "Query coverage", "Top-k overlap with adaptive", "Same top-1"], cfgRows, r.retrieval.length - 1)}</div>
+  <div class="panel"><h3>2 \u00b7 Faithfulness check <small>${f.score === null ? "no cited claims" : Math.round(f.score * 100) + "% " + esc(f.label)}</small></h3>
+    <ul>${claims || "<li>No claims to check.</li>"}</ul></div>
+  <div class="panel"><h3>3 \u00b7 Evaluation for this question</h3><p>${esc(e.verdict)}</p></div>
+  <details class="src" open><summary>Retrieved passages (adaptive \u03b1)</summary><ul>${src}</ul></details></div>`;
+}
+async function showQueryNovelties() {
+  const q = $("#aq").value.trim(), btn = $("#novelq"), box = $("#ares");
+  if (!q) { box.innerHTML = `<p class="status err">Type a question in the box above first, then run the novelties on it.</p>`; $("#aq").focus(); return; }
+  btn.disabled = true; btn.textContent = "Running\u2026";
+  box.innerHTML = `<p class="status">Running the three novelties on your question\u2026</p>`;
+  try {
+    const r = await api("/api/novelties/query", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({query: q, doc: selected})});
+    box.innerHTML = queryNovelHtml(r);
+  } catch (e) { box.innerHTML = `<p class="status err">${esc(e.message)}</p>`; }
+  finally { btn.disabled = false; btn.textContent = "Run 3 novelties on my question"; }
+}
+$("#novelq").onclick = showQueryNovelties;
+
+async function doSearch() {
+  const q = $("#aq").value.trim(); if (!q) return;
+  $("#ago").disabled = true;
+  const turn = document.createElement("div");
+  turn.innerHTML = `<div class="qbub">${esc(q)}</div><div class="panel"><p class="method">Searching…</p><div class="answer"></div></div><details class="src" open></details>`;
+  $("#ares").prepend(turn);
+  const meth = turn.querySelector(".method"), ans = turn.querySelector(".answer"), det = turn.querySelector("details");
+  let text = "", sources = [], alphaNote = "";
+  try {
+    const r = await fetch("/api/ask/stream", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({query: q, alpha: $("#auto").checked ? null : 0.5, doc: selected, history})});
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
+    const rd = r.body.getReader(), dec = new TextDecoder(); let buf = "";
+    for (;;) {
+      const {value, done} = await rd.read(); if (done) break;
+      buf += dec.decode(value, {stream: true});
+      let i;
+      while ((i = buf.indexOf("\n\n")) >= 0) {
+        const blk = buf.slice(0, i); buf = buf.slice(i + 2);
+        const ev = /^event: (.+)$/m.exec(blk)?.[1], d = JSON.parse(/^data: (.+)$/m.exec(blk)[1]);
+        if (ev === "sources") {
+          sources = d.sources;
+          meth.textContent = (d.standalone !== q ? `Searched as: “${d.standalone}”` : "Generating answer…")
+            + (alphaNote = $("#auto").checked ? ` · α=${d.alpha} (${d.alpha_reason})` : "");
+          det.innerHTML = `<summary>${sources.length} sources</summary>` + sources.map((h, n) => hitCard(h, q).replace("<strong>", `<strong>[${n + 1}] `)).join("");
+        } else if (ev === "token") { text += d.text; ans.innerHTML = renderAns(text, sources); }
+        else if (ev === "done") {
+          text = d.answer; ans.innerHTML = renderAns(text, sources);
+          meth.textContent = d.method === "llm+hybrid-rag" ? "Answer generated from the sources below"
+            : d.method === "extractive" ? `Showing the best matching passages (no written answer). ${d.error || ""}` : "";
+          meth.textContent += alphaNote;
+          if (d.invalid.length) meth.textContent += ` · ${d.invalid.length} unverified citation(s)`;
+          ans.insertAdjacentHTML("afterend", faithHtml(d.faithfulness));
+        } else if (ev === "error") throw new Error(d.message);
+      }
+    }
+    history.push({role: "user", content: q}, {role: "assistant", content: text});
+    $("#aq").value = "";
+  } catch (e) { meth.textContent = ""; ans.innerHTML = `<span class="err">${esc(e.message)}</span>`; }
+  $("#ago").disabled = false;
+}
+$("#ago").onclick = doSearch; $("#aq").addEventListener("keydown", e => { if (e.key === "Enter") doSearch(); });
+$("#aclear").onclick = () => { history = []; $("#ares").innerHTML = ""; $("#aq").value = ""; $("#aq").focus(); };
+
+loadDocs();
+</script>
+</body>
+</html>
