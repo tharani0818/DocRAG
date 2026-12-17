@@ -710,14 +710,6 @@ Contributions, suggestions, and bug reports are welcome.
 
 ---
 
-## 📄 License
-
-No open-source license has currently been specified.
-
-A suitable license can be added depending on the intended distribution and usage of the project.
-
----
-
 ## 👩‍💻 Project
 
 **DocRAG – Hybrid Search Retrieval-Augmented Generation with ChromaDB**
